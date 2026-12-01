@@ -9,6 +9,7 @@ query($owner: String!, $name: String!) {
     pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
       nodes {
         number title url isDraft updatedAt reviewDecision
+        headRefName isCrossRepository
         author { login }
         commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
         reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } } } }
@@ -105,6 +106,7 @@ export function toPr(repo: string, n: RawPullRequest): PullRequest {
       createdAt: c.createdAt,
     })),
     stack: toStack(n.stackEntry),
+    head: { branch: n.headRefName, isFork: n.isCrossRepository },
   };
 }
 
@@ -121,6 +123,13 @@ export function toIssue(repo: string, n: RawIssue): Issue {
     commentCount: n.comments.totalCount,
     linkedPrs: n.closedByPullRequestsReferences.nodes.map((p) => p.number),
   };
+}
+
+/** Switch the clone at `path` to the PR's branch; resolves to the folder that now has it. */
+export async function checkoutPr(pr: PullRequest, path: string, account: string | null): Promise<string> {
+  if (!pr.head) throw new Error("This PR has no branch to check out.");
+  const { branch, isFork: fork } = pr.head;
+  return invoke<string>("checkout_pr", { path, url: pr.url, branch, fork, account });
 }
 
 /** Fetch one repo's open PRs ("owner/name"), as the viewer of `account` (null = gh's active account). */

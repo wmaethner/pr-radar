@@ -58,6 +58,8 @@ export interface PullRequest {
   threads: ReviewThread[];
   comments: TimedComment[];
   stack?: StackInfo; // only for PRs in a stack
+  /** The branch the PR is from (GitHub only). `isFork`: it lives in another repo. */
+  head?: { branch: string; isFork: boolean };
 }
 
 export interface Issue {

@@ -11,6 +11,8 @@ export interface RawPullRequest {
   title: string;
   url: string;
   isDraft: boolean;
+  headRefName: string;
+  isCrossRepository: boolean;
   updatedAt: string;
   reviewDecision: ReviewDecision;
   author: { login: string } | null;

@@ -74,6 +74,8 @@ describe("toPr", () => {
       ],
     },
     stackEntry: null,
+    headRefName: "fix/it",
+    isCrossRepository: false,
     ...over,
   });
   it("maps the node to a PullRequest", () => {
@@ -86,6 +88,7 @@ describe("toPr", () => {
       requestedReviewers: ["a"],
       requestedAt: { a: "2026-01-02T00:00:00Z" },
       stack: undefined,
+      head: { branch: "fix/it", isFork: false },
     });
   });
   it("marks bot commenters and tolerates a deleted author", () => {
