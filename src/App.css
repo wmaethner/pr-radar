@@ -68,6 +68,10 @@ button { cursor: pointer; }
 .note { flex-shrink: 0; white-space: nowrap; }
 .row-action { flex-shrink: 0; font-size: 12px; line-height: 1; padding: 3px 5px; color: var(--muted); }
 .row-action:hover { color: inherit; border-color: #0a84ff; }
+.checkout-btn { flex-shrink: 0; font-size: 12px; line-height: 1; padding: 3px 6px; color: var(--muted); }
+.checkout-btn:hover:not([aria-disabled="true"]) { color: inherit; border-color: #0a84ff; }
+.checkout-btn[aria-disabled="true"] { cursor: default; opacity: 0.5; }
+.checkout-btn.running { opacity: 1; color: inherit; }
 /* Snooze is a secondary action: only show it on hover or keyboard focus. */
 .bucket.action .row-action { opacity: 0; }
 .bucket.action .pr:hover .row-action, .bucket.action .row-action:focus-visible { opacity: 1; }
@@ -77,6 +81,13 @@ button { cursor: pointer; }
 .pr.waiting:hover { opacity: 1; }
 .repo-sub h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 12px 0 6px 2px; }
 .meta { color: var(--muted); font-size: 12px; }
+
+/* What other reviewers have said, on PRs you're reviewing */
+.review-chip { flex-shrink: 0; font-size: 12px; font-weight: 600; white-space: nowrap; border-radius: 10px; padding: 1px 9px; border: 1px solid var(--border); color: var(--muted); }
+.review-chip.ok { border-color: transparent; background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.review-chip.partial { border-color: var(--ok); color: var(--ok); }
+.review-chip.changes { border-color: transparent; background: color-mix(in srgb, #ff9f0a 22%, transparent); color: #b36b00; }
+@media (prefers-color-scheme: dark) { .review-chip.changes { color: #ffb340; } }
 
 /* Stacked PRs: a chip on the row that expands to the other PRs in the stack */
 .stack-chip { flex-shrink: 0; font-size: 12px; font-weight: 600; white-space: nowrap; border-radius: 10px; padding: 2px 9px; border-color: transparent; background: var(--border); color: var(--muted); }

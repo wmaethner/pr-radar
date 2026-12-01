@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { setActionBadge } from "./platform/badge";
 import { tabOf } from "./state/snooze";
 import { Backlog } from "./views/Backlog";
@@ -6,11 +6,13 @@ import { Header } from "./components/Header";
 import { MyPrs } from "./views/MyPrs";
 import { Notice } from "./components/Notice";
 import { UpdateBanner } from "./components/UpdateBanner";
+import type { PullRequest } from "./github/types";
+import { CheckoutPrProvider } from "./hooks/useCheckoutPr";
 import { useCollapse } from "./hooks/useCollapse";
 import { useConfig } from "./hooks/useConfig";
 import { OpenRepoProvider } from "./hooks/useOpenRepo";
 import { useRepoData } from "./hooks/useRepoData";
-import { openRepoInVscode } from "./platform/editor";
+import { openPrInVscode, openRepoInVscode } from "./platform/editor";
 import { labelOf } from "./components/ui";
 import { Footer } from "./components/Footer";
 import type { SettingsRequest } from "./components/Settings";
@@ -36,17 +38,37 @@ export default function App() {
   // No code folder yet is a missing setting, not a failure: take the user to it. Real failures
   // go to the notice, which stays until dismissed.
   const codeRoot = config?.codeRoot ?? null;
+  const askForCodeRoot = useCallback(() => {
+    setSettingsRequest((r) => ({ field: "codeRoot", id: (r?.id ?? 0) + 1 }));
+  }, []);
   const openRepo = useCallback(
     async (repo: string) => {
-      if (!codeRoot) {
-        setSettingsRequest((r) => ({ field: "codeRoot", id: (r?.id ?? 0) + 1 }));
-        return;
-      }
+      if (!codeRoot) return askForCodeRoot();
       const error = await openRepoInVscode(codeRoot, repo);
       setNotice(error && `${labelOf(repo)}: ${error}`);
     },
-    [codeRoot],
+    [codeRoot, askForCodeRoot],
   );
+
+  const account = config?.account ?? null;
+  const [checkingOut, setCheckingOut] = useState<string | null>(null);
+  // State alone lags a render behind, which would let a double click start two checkouts.
+  const checkoutRunning = useRef(false);
+  const checkout = useCallback(
+    async (pr: PullRequest) => {
+      if (!codeRoot) return askForCodeRoot();
+      if (checkoutRunning.current) return;
+      checkoutRunning.current = true;
+      setCheckingOut(pr.url);
+      setNotice(null);
+      const error = await openPrInVscode(codeRoot, pr, account);
+      setNotice(error && `${labelOf(pr.repo)} #${pr.number}: ${error}`);
+      setCheckingOut(null);
+      checkoutRunning.current = false;
+    },
+    [codeRoot, account, askForCodeRoot],
+  );
+  const checkoutState = useMemo(() => ({ checkout, busy: checkingOut }), [checkout, checkingOut]);
 
   const visible = useMemo(
     () => items.filter((i) => !repoFilter || i.pr.repo === repoFilter),
@@ -67,6 +89,7 @@ export default function App() {
 
   return (
     <OpenRepoProvider value={openRepo}>
+    <CheckoutPrProvider value={checkoutState}>
     <main className="app">
       <Header
         config={config}
@@ -107,11 +130,20 @@ export default function App() {
           collapse={collapse}
         />
       ) : (
-        <MyPrs config={config} update={update} items={visible} now={now} loading={loading} collapse={collapse} />
+        <MyPrs
+          config={config}
+          update={update}
+          items={visible}
+          results={results}
+          now={now}
+          loading={loading}
+          collapse={collapse}
+        />
       )}
 
       <Footer />
     </main>
+    </CheckoutPrProvider>
     </OpenRepoProvider>
   );
 }

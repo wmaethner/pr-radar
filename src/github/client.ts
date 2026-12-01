@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { RawIssue, RawPullRequest, RawRepoData, RawReviewRequestedEvent, RawStackEntry } from "./raw";
+import type { RawIssue, RawPullRequest, RawRepoData, RawReviewRequestedEvent, RawStackEntry, RawTypedActor } from "./raw";
 import type { Issue, PullRequest, StackInfo, StackMember } from "./types";
 
 const REPO_QUERY = `
@@ -9,13 +9,14 @@ query($owner: String!, $name: String!) {
     pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
       nodes {
         number title url isDraft updatedAt reviewDecision
+        headRefName isCrossRepository
         author { login }
         commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
         reviewRequests(first: 20) { nodes { requestedReviewer { ... on User { login } } } }
         timelineItems(last: 50, itemTypes: [REVIEW_REQUESTED_EVENT]) {
           nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { login } } } }
         }
-        reviews(last: 50) { nodes { author { login } state submittedAt } }
+        reviews(last: 50) { nodes { author { login __typename } state submittedAt } }
         reviewThreads(first: 50) {
           nodes { isResolved comments(first: 30) { nodes { author { login } createdAt } } }
         }
@@ -81,6 +82,8 @@ export function toRequestedAt(nodes: RawReviewRequestedEvent[]): Record<string, 
   return out;
 }
 
+const toActor = (a: RawTypedActor | null) => a && { login: a.login, isBot: a.__typename === "Bot" };
+
 export function toPr(repo: string, n: RawPullRequest): PullRequest {
   const commit = n.commits.nodes[0]?.commit;
   return {
@@ -98,13 +101,11 @@ export function toPr(repo: string, n: RawPullRequest): PullRequest {
       .map((r) => r.requestedReviewer?.login)
       .filter((l): l is string => !!l),
     requestedAt: toRequestedAt(n.timelineItems.nodes),
-    reviews: n.reviews.nodes,
+    reviews: n.reviews.nodes.map((r) => ({ ...r, author: toActor(r.author) })),
     threads: n.reviewThreads.nodes,
-    comments: n.comments.nodes.map((c) => ({
-      author: c.author && { login: c.author.login, isBot: c.author.__typename === "Bot" },
-      createdAt: c.createdAt,
-    })),
+    comments: n.comments.nodes.map((c) => ({ author: toActor(c.author), createdAt: c.createdAt })),
     stack: toStack(n.stackEntry),
+    head: { branch: n.headRefName, isFork: n.isCrossRepository },
   };
 }
 
@@ -121,6 +122,13 @@ export function toIssue(repo: string, n: RawIssue): Issue {
     commentCount: n.comments.totalCount,
     linkedPrs: n.closedByPullRequestsReferences.nodes.map((p) => p.number),
   };
+}
+
+/** Switch the clone at `path` to the PR's branch; resolves to the folder that now has it. */
+export async function checkoutPr(pr: PullRequest, path: string, account: string | null): Promise<string> {
+  if (!pr.head) throw new Error("This PR has no branch to check out.");
+  const { branch, isFork: fork } = pr.head;
+  return invoke<string>("checkout_pr", { path, url: pr.url, branch, fork, account });
 }
 
 /** Fetch one repo's open PRs ("owner/name"), as the viewer of `account` (null = gh's active account). */

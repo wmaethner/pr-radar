@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import type { Classified } from "../github/types";
 import type { Collapse } from "./Backlog";
+import type { RepoResult } from "../providers";
 import { OpenRepo } from "../components/OpenRepo";
 import { PrRow, type RowAction } from "../components/PrRow";
 import { byAge } from "../state/age";
@@ -28,6 +29,7 @@ export function MyPrs({
   config,
   update,
   items,
+  results,
   now,
   loading,
   collapse,
@@ -36,6 +38,7 @@ export function MyPrs({
   update: (next: Config) => Promise<void>;
   /** Already filtered by the repo filter. */
   items: Classified[];
+  results: Record<string, RepoResult>;
   now: Date;
   loading: boolean;
   collapse: Collapse;
@@ -109,7 +112,15 @@ export function MyPrs({
                   </h3>
                 )}
                 {(groups.length === 1 || !isCollapsed(subKey)) &&
-                  items.map((item) => <PrRow now={now} key={item.pr.url} item={item} action={snoozeAction(item)} />)}
+                  items.map((item) => (
+                    <PrRow
+                      now={now}
+                      key={item.pr.url}
+                      item={item}
+                      me={results[item.pr.repo].me}
+                      action={snoozeAction(item)}
+                    />
+                  ))}
               </div>
             );
           })}
