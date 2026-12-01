@@ -1,5 +1,19 @@
 # Changelog
 
+## [0.8.0](https://github.com/wmaethner/pr-radar/compare/v0.7.0...v0.8.0) (2026-12-01)
+
+
+### Features
+
+* check out a PR's branch and open it in VS Code ([#57](https://github.com/wmaethner/pr-radar/issues/57)) ([9b3f1cc](https://github.com/wmaethner/pr-radar/commit/9b3f1cc4db5efe815c4b1591ca51d88af5dfadf5))
+* show every status that applies to a PR ([#61](https://github.com/wmaethner/pr-radar/issues/61)) ([c505194](https://github.com/wmaethner/pr-radar/commit/c5051941e2fe1a54937b78940e4262ffa337766c))
+* show other people's reviews on PRs you're reviewing ([#60](https://github.com/wmaethner/pr-radar/issues/60)) ([2c78b54](https://github.com/wmaethner/pr-radar/commit/2c78b54168bc83b5caebc043c89f5c19c11610d9))
+
+
+### Bug Fixes
+
+* open repos in a new VS Code window ([#55](https://github.com/wmaethner/pr-radar/issues/55)) ([a662f08](https://github.com/wmaethner/pr-radar/commit/a662f08e196ee2a95384cde45ce19eb4bdf1aaae))
+
 ## [0.7.0](https://github.com/wmaethner/pr-radar/compare/v0.6.0...v0.7.0) (2026-11-19)
 
 
