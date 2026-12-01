@@ -1,3 +1,5 @@
+mod checkout;
+
 use std::{
     ffi::OsStr,
     fs,
@@ -308,7 +310,8 @@ pub fn run() {
             load_config,
             save_config,
             config_path,
-            scan_repos
+            scan_repos,
+            checkout::checkout_pr
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

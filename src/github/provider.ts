@@ -1,5 +1,5 @@
 import type { Provider } from "../providers/types";
-import { fetchRepo } from "./client";
+import { checkoutPr, fetchRepo } from "./client";
 import { ghHealth } from "./health";
 import { matchesGithubRemote, parseRepo } from "./repo";
 import { listRepos } from "./repos";
@@ -15,6 +15,7 @@ export const github: Provider = {
     return { owner, name };
   },
   matchesRemote: matchesGithubRemote,
+  checkout: checkoutPr,
   fetchRepo: (key, ctx) => fetchRepo(key, ctx.account),
   listRepos: (ctx, cursor) => listRepos(ctx.account, cursor),
   health: ghHealth,

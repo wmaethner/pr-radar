@@ -1,5 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
 import { openUrl } from "@tauri-apps/plugin-opener";
+import type { PullRequest } from "../github/types";
 import { providerOf } from "../providers";
 import { findClone, type LocalRepo } from "../state/localRepos";
 
@@ -40,5 +41,20 @@ export async function openRepoInVscode(root: string | null, key: string): Promis
     return null;
   } catch (e) {
     return String(e);
+  }
+}
+
+/** Switch the repo's clone to the PR's branch, then open it. Nothing opens if the switch fails. */
+export async function openPrInVscode(root: string | null, pr: PullRequest, account: string | null): Promise<string | null> {
+  if (!root) return "Set the code folder in settings first.";
+  const checkout = providerOf(pr.repo)?.checkout;
+  if (!checkout) return "Checking out a PR isn't supported for this host.";
+  try {
+    const path = await findLocalRepo(root, pr.repo);
+    if (!path) return `No local clone found under ${root}.`;
+    await openInVscode(await checkout(pr, path, account));
+    return null;
+  } catch (e) {
+    return e instanceof Error ? e.message : String(e);
   }
 }

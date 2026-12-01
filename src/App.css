@@ -67,6 +67,10 @@ button { cursor: pointer; }
 .note { flex-shrink: 0; white-space: nowrap; }
 .row-action { flex-shrink: 0; font-size: 12px; line-height: 1; padding: 3px 5px; color: var(--muted); }
 .row-action:hover { color: inherit; border-color: #0a84ff; }
+.checkout-btn { flex-shrink: 0; font-size: 12px; line-height: 1; padding: 3px 6px; color: var(--muted); }
+.checkout-btn:hover:not([aria-disabled="true"]) { color: inherit; border-color: #0a84ff; }
+.checkout-btn[aria-disabled="true"] { cursor: default; opacity: 0.5; }
+.checkout-btn.running { opacity: 1; color: inherit; }
 /* Snooze is a secondary action: only show it on hover or keyboard focus. */
 .bucket.action .row-action { opacity: 0; }
 .bucket.action .pr:hover .row-action, .bucket.action .row-action:focus-visible { opacity: 1; }

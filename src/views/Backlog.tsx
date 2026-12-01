@@ -1,6 +1,7 @@
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { ReactNode } from "react";
 import type { Issue, PullRequest } from "../github/types";
+import { CheckoutPr } from "../components/CheckoutPr";
 import { OpenRepo } from "../components/OpenRepo";
 import type { RepoResult } from "../providers";
 import { backlogIssues, backlogPrs, type BacklogPr, type IssueAssignment, type Reviewer } from "../state/backlog";
@@ -46,6 +47,7 @@ function PrBacklogRow({ item }: { item: BacklogPr }) {
         </span>
       </div>
       {reviewerTag(reviewers)}
+      <CheckoutPr pr={pr} />
     </Row>
   );
 }

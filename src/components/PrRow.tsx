@@ -3,6 +3,7 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Classified } from "../github/types";
 import { stackChip, stackStatus } from "../state/stack";
 import { ageLabel, ageTone } from "../state/age";
+import { CheckoutPr } from "./CheckoutPr";
 import { ago } from "./ui";
 
 export interface RowAction {
@@ -48,6 +49,7 @@ export function PrRow({ item, action, now }: { item: Classified; action?: RowAct
         )}
         <span className={`tag ${bucket}`}>{reason}</span>
         {action?.note && <span className="meta note">{action.note}</span>}
+        <CheckoutPr pr={pr} />
         {action && (
           <button
             className="row-action"
