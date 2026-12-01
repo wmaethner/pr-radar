@@ -115,10 +115,82 @@ describe("authored PRs", () => {
   it("treats own draft as waiting", () => {
     expect(classify(pr({ isDraft: true }), ME)).toMatchObject({ bucket: "waiting", reason: "Draft" });
   });
+  it("has no other findings when only one thing applies", () => {
+    expect(classify(pr({ ciState: "FAILURE" }), ME)?.also).toEqual([]);
+    expect(classify(pr(), ME)).toMatchObject({ reason: "Waiting on reviewers", also: [] });
+  });
+});
+
+describe("a PR with several things going on", () => {
+  const thread = { isResolved: false, comments: { nodes: [{ author: them, createdAt: "2026-01-02T00:00:00Z" }] } };
+  const comments = [{ author: them, createdAt: "2026-01-03T00:00:00Z" }];
+
+  it("keeps the most important as the state and lists the rest, in order", () => {
+    const c = classify(pr({ ciState: "FAILURE", threads: [thread], comments }), ME);
+    expect(c).toMatchObject({ bucket: "action", reason: "CI failing" });
+    expect(c?.also.map((f) => f.reason)).toEqual(["1 unresolved comment thread", "New comment on your PR"]);
+    expect(c?.also.every((f) => f.bucket === "action")).toBe(true);
+  });
+  it("dates each finding on its own", () => {
+    const c = classify(pr({ ciState: "FAILURE", lastCommitAt: "2026-01-01T00:00:00Z", threads: [thread] }), ME);
+    expect(c?.since).toBe("2026-01-01T00:00:00Z");
+    expect(c?.also[0].since).toBe("2026-01-02T00:00:00Z");
+  });
+  it("still reports an approved PR as approved when CI is failing", () => {
+    const c = classify(pr({ ciState: "FAILURE", reviewDecision: "APPROVED" }), ME);
+    expect(c).toMatchObject({ bucket: "action", reason: "CI failing" });
+    expect(c?.also).toMatchObject([{ bucket: "ready", reason: "Approved, ready to merge" }]);
+  });
+  it("lists what applies to a draft without making it need action", () => {
+    const c = classify(pr({ isDraft: true, ciState: "FAILURE" }), ME);
+    expect(c).toMatchObject({ bucket: "waiting", reason: "Draft" });
+    expect(c?.also.map((f) => f.reason)).toEqual(["CI failing"]);
+  });
+  it("doesn't list things that were cleared", () => {
+    const c = classify(pr({ ciState: "FAILURE", comments, lastCommitAt: "2026-01-04T00:00:00Z" }), ME);
+    expect(c?.also).toEqual([]);
+  });
 });
 
 describe("reviewing PRs", () => {
   const theirs = (over: Partial<PullRequest> = {}) => pr({ author: them, ...over });
+  it("lists replies to my comments alongside a review request", () => {
+    const threads = [
+      {
+        isResolved: false,
+        comments: {
+          nodes: [
+            { author: mine, createdAt: "2026-01-02T00:00:00Z" },
+            { author: them, createdAt: "2026-01-03T00:00:00Z" },
+          ],
+        },
+      },
+    ];
+    const c = classify(theirs({ requestedReviewers: [ME], threads }), ME);
+    expect(c).toMatchObject({ reason: "Review requested" });
+    expect(c?.also.map((f) => f.reason)).toEqual(["1 reply to your comments"]);
+  });
+  it("lists new commits after replies, and not on top of a re-review request", () => {
+    const reviews = [{ author: mine, state: "COMMENTED" as const, submittedAt: "2026-01-02T00:00:00Z" }];
+    const threads = [
+      {
+        isResolved: false,
+        comments: {
+          nodes: [
+            { author: mine, createdAt: "2026-01-02T00:00:00Z" },
+            { author: them, createdAt: "2026-01-03T00:00:00Z" },
+          ],
+        },
+      },
+    ];
+    const base = { reviews, threads, lastCommitAt: "2026-01-04T00:00:00Z" };
+    const c = classify(theirs(base), ME);
+    expect(c).toMatchObject({ reason: "1 reply to your comments" });
+    expect(c?.also.map((f) => f.reason)).toEqual(["New commits since your review"]);
+    expect(classify(theirs({ ...base, requestedReviewers: [ME] }), ME)?.also.map((f) => f.reason)).toEqual([
+      "1 reply to your comments",
+    ]);
+  });
   it("ignores PRs I am not involved in", () => {
     expect(classify(theirs(), ME)).toBeNull();
   });

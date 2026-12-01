@@ -26,7 +26,7 @@ export function PrRow({
   action?: RowAction;
   now: Date;
 }) {
-  const { pr, role, reason, bucket, since } = item;
+  const { pr, role, reason, bucket, since, also } = item;
   const stack = stackStatus(pr);
   const chip = stack && stackChip(stack, bucket);
   // On your own PRs the reason already says where the review stands.
@@ -66,7 +66,14 @@ export function PrRow({
             {ageLabel(since, now)}
           </span>
         )}
-        <span className={`tag ${bucket}`}>{reason}</span>
+        <span className="tags">
+          <span className={`tag ${bucket}`}>{reason}</span>
+          {also.map((f) => (
+            <span key={f.reason} className={`tag ${f.bucket}`} title="Also on this PR">
+              {f.reason}
+            </span>
+          ))}
+        </span>
         {action?.note && <span className="meta note">{action.note}</span>}
         <CheckoutPr pr={pr} />
         {action && (

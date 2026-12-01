@@ -1,4 +1,4 @@
-import type { Classified, PullRequest } from "../github/types";
+import type { Classified, Finding, PullRequest } from "../github/types";
 
 const after = (a: string | null, b: string | null) =>
   a !== null && b !== null && new Date(a).getTime() > new Date(b).getTime();
@@ -19,6 +19,20 @@ function threadsAwaitingMe(pr: PullRequest, me: string, startedByMe: boolean, sk
   });
 }
 
+/** Collects what applies to a PR, most important first: the first becomes the row's state, the rest `also`. */
+function collect(role: Classified["role"], pr: PullRequest) {
+  const found: Finding[] = [];
+  return {
+    add: (bucket: Finding["bucket"], reason: string, since: string | null = null) =>
+      void found.push({ bucket, reason, since }),
+    /** `fallback` stands in when nothing else applies. */
+    done: (fallback: Finding): Classified => {
+      const [first, ...also] = found.length > 0 ? found : [fallback];
+      return { pr, role, ...first, also };
+    },
+  };
+}
+
 /**
  * Decide what, if anything, `me` must do on this PR. Returns null when the
  * user is not involved (neither author, requested, nor a past reviewer).
@@ -29,15 +43,10 @@ export function classify(pr: PullRequest, me: string): Classified | null {
 }
 
 function classifyAuthored(pr: PullRequest, me: string): Classified {
-  const make = (bucket: Classified["bucket"], reason: string, since: string | null = null): Classified => ({
-    pr,
-    role: "author",
-    bucket,
-    reason,
-    since,
-  });
-  if (pr.isDraft) return make("waiting", "Draft");
-  if (pr.ciState === "FAILURE" || pr.ciState === "ERROR") return make("action", "CI failing", pr.lastCommitAt);
+  const { add, done } = collect("author", pr);
+  // Every finding that applies is kept, in this order of importance: the first is the row's state.
+  if (pr.isDraft) add("waiting", "Draft");
+  if (pr.ciState === "FAILURE" || pr.ciState === "ERROR") add("action", "CI failing", pr.lastCommitAt);
 
   // Reviewers who already reviewed and have been asked again have the ball, even with threads still open.
   const reReviewers = new Set(
@@ -45,7 +54,7 @@ function classifyAuthored(pr: PullRequest, me: string): Classified {
   );
   const open = threadsAwaitingMe(pr, me, false, reReviewers);
   if (open.length > 0)
-    return make(
+    add(
       "action",
       `${open.length} unresolved comment thread${open.length > 1 ? "s" : ""}`,
       earliest(open.map(lastCommentAt)),
@@ -56,7 +65,7 @@ function classifyAuthored(pr: PullRequest, me: string): Classified {
     .sort((a, b) => (a.submittedAt ?? "").localeCompare(b.submittedAt ?? ""))
     .at(-1);
   if (pr.reviewDecision === "CHANGES_REQUESTED" && changes && !after(pr.lastCommitAt, changes.submittedAt))
-    return make("action", "Changes requested", changes.submittedAt);
+    add("action", "Changes requested", changes.submittedAt);
 
   // Anything of mine (comment, review, thread reply, push) counts as having caught up.
   const lastMine =
@@ -75,7 +84,7 @@ function classifyAuthored(pr: PullRequest, me: string): Classified {
   const newComments = pr.comments.filter(
     (c) => c.author?.login !== me && !c.author?.isBot && after(c.createdAt, lastMine),
   );
-  if (newComments.length > 0) return make("action", "New comment on your PR", earliest(newComments.map((c) => c.createdAt)));
+  if (newComments.length > 0) add("action", "New comment on your PR", earliest(newComments.map((c) => c.createdAt)));
 
   if (pr.reviewDecision === "APPROVED") {
     const approvedAt =
@@ -85,19 +94,12 @@ function classifyAuthored(pr: PullRequest, me: string): Classified {
         .filter((t): t is string => t !== null)
         .sort()
         .at(-1) ?? null;
-    return make("ready", "Approved, ready to merge", approvedAt);
+    add("ready", "Approved, ready to merge", approvedAt);
   }
-  return make("waiting", "Waiting on reviewers", lastMine);
+  return done({ bucket: "waiting", reason: "Waiting on reviewers", since: lastMine });
 }
 
 function classifyReviewing(pr: PullRequest, me: string): Classified | null {
-  const make = (bucket: Classified["bucket"], reason: string, since: string | null = null): Classified => ({
-    pr,
-    role: "reviewer",
-    bucket,
-    reason,
-    since,
-  });
   if (pr.isDraft) return null;
   const myReviews = pr.reviews.filter((r) => r.author?.login === me && r.submittedAt);
   const myLast = myReviews.map((r) => r.submittedAt as string).sort().at(-1) ?? null;
@@ -106,7 +108,8 @@ function classifyReviewing(pr: PullRequest, me: string): Classified | null {
 
   if (!requested && myReviews.length === 0 && !startedThreads) return null;
 
-  if (requested) return make("action", myLast ? "Re-review requested" : "Review requested", pr.requestedAt?.[me] ?? null);
+  const { add, done } = collect("reviewer", pr);
+  if (requested) add("action", myLast ? "Re-review requested" : "Review requested", pr.requestedAt?.[me] ?? null);
 
   // An approval stands, through later pushes and replies alike, until I'm asked to review again
   // (re-requested above) or the approval is dismissed or replaced.
@@ -114,7 +117,8 @@ function classifyReviewing(pr: PullRequest, me: string): Classified | null {
     .filter((r) => r.state !== "COMMENTED" && r.state !== "PENDING")
     .sort((a, b) => (a.submittedAt as string).localeCompare(b.submittedAt as string))
     .at(-1);
-  if (myVerdict?.state === "APPROVED") return make("waiting", "You approved", myVerdict.submittedAt);
+  if (!requested && myVerdict?.state === "APPROVED")
+    return done({ bucket: "waiting", reason: "You approved", since: myVerdict.submittedAt });
 
   // Approving counts as having seen every reply made before it.
   const myApproval =
@@ -127,12 +131,13 @@ function classifyReviewing(pr: PullRequest, me: string): Classified | null {
     (t) => myApproval === null || after(lastCommentAt(t), myApproval),
   );
   if (replies.length > 0)
-    return make(
+    add(
       "action",
       `${replies.length} repl${replies.length > 1 ? "ies" : "y"} to your comments`,
       earliest(replies.map(lastCommentAt)),
     );
 
-  if (after(pr.lastCommitAt, myLast)) return make("action", "New commits since your review", pr.lastCommitAt);
-  return make("waiting", "Waiting on author", myLast);
+  // A re-request already says there is something new to look at.
+  if (!requested && after(pr.lastCommitAt, myLast)) add("action", "New commits since your review", pr.lastCommitAt);
+  return done({ bucket: "waiting", reason: "Waiting on author", since: myLast });
 }
