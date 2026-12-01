@@ -75,10 +75,16 @@ export interface Issue {
 
 export type Bucket = "action" | "ready" | "waiting";
 
-export interface Classified {
-  pr: PullRequest;
-  role: "author" | "reviewer";
+/** One thing about a PR the user should know. */
+export interface Finding {
   bucket: Bucket;
   reason: string;
   since: string | null; // when the PR entered this state, when known
+}
+
+/** `bucket`, `reason` and `since` are the most important finding; `also` is everything else that applies. */
+export interface Classified extends Finding {
+  pr: PullRequest;
+  role: "author" | "reviewer";
+  also: Finding[];
 }

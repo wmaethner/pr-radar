@@ -13,7 +13,7 @@ export interface RowAction {
 }
 
 export function PrRow({ item, action, now }: { item: Classified; action?: RowAction; now: Date }) {
-  const { pr, role, reason, bucket, since } = item;
+  const { pr, role, reason, bucket, since, also } = item;
   const stack = stackStatus(pr);
   const chip = stack && stackChip(stack, bucket);
   const [stackOpen, setStackOpen] = useState(false);
@@ -46,7 +46,14 @@ export function PrRow({ item, action, now }: { item: Classified; action?: RowAct
             {ageLabel(since, now)}
           </span>
         )}
-        <span className={`tag ${bucket}`}>{reason}</span>
+        <span className="tags">
+          <span className={`tag ${bucket}`}>{reason}</span>
+          {also.map((f) => (
+            <span key={f.reason} className={`tag ${f.bucket}`} title="Also on this PR">
+              {f.reason}
+            </span>
+          ))}
+        </span>
         {action?.note && <span className="meta note">{action.note}</span>}
         {action && (
           <button
