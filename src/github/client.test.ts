@@ -99,6 +99,11 @@ describe("toPr", () => {
       [undefined, undefined],
     ]);
   });
+  it("marks bot reviewers", () => {
+    const review = { state: "COMMENTED" as const, submittedAt: "2026-01-03T00:00:00Z" };
+    const reviews = { nodes: [{ ...review, author: { login: "bot", __typename: "Bot" } }, { ...review, author: null }] };
+    expect(toPr("o/r", raw({ reviews })).reviews.map((r) => r.author)).toEqual([{ login: "bot", isBot: true }, null]);
+  });
   it("has no commit data when the PR has no commits", () => {
     expect(toPr("o/r", raw({ commits: { nodes: [] } }))).toMatchObject({ lastCommitAt: null, ciState: null });
   });

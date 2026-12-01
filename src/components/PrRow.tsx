@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { openUrl } from "@tauri-apps/plugin-opener";
 import type { Classified } from "../github/types";
+import { reviewChip } from "../state/reviews";
 import { stackChip, stackStatus } from "../state/stack";
 import { ageLabel, ageTone } from "../state/age";
 import { CheckoutPr } from "./CheckoutPr";
@@ -13,10 +14,23 @@ export interface RowAction {
   run: () => void;
 }
 
-export function PrRow({ item, action, now }: { item: Classified; action?: RowAction; now: Date }) {
+export function PrRow({
+  item,
+  me,
+  action,
+  now,
+}: {
+  item: Classified;
+  /** The viewer's login on this PR's host. */
+  me: string;
+  action?: RowAction;
+  now: Date;
+}) {
   const { pr, role, reason, bucket, since } = item;
   const stack = stackStatus(pr);
   const chip = stack && stackChip(stack, bucket);
+  // On your own PRs the reason already says where the review stands.
+  const review = role === "reviewer" ? reviewChip(pr, me) : null;
   const [stackOpen, setStackOpen] = useState(false);
   return (
     <div className="pr-item">
@@ -38,6 +52,11 @@ export function PrRow({ item, action, now }: { item: Classified; action?: RowAct
           >
             {stackOpen ? "▾" : "▸"} {chip.text}
           </button>
+        )}
+        {review && (
+          <span className={`review-chip ${review.tone}`} title={review.title}>
+            {review.text}
+          </span>
         )}
         {since && (
           <span

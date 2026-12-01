@@ -6,6 +6,12 @@ import type { Review, ReviewDecision, ReviewThread, StackMember } from "./types"
  * author, a stack entry whose PR we can't see) the type says so.
  */
 
+/** An author queried with `__typename`, which tells bots from people. */
+export interface RawTypedActor {
+  login: string;
+  __typename: string;
+}
+
 export interface RawPullRequest {
   number: number;
   title: string;
@@ -26,9 +32,9 @@ export interface RawPullRequest {
   };
   reviewRequests: { nodes: { requestedReviewer: { login?: string } | null }[] };
   timelineItems: { nodes: RawReviewRequestedEvent[] };
-  reviews: { nodes: Review[] };
+  reviews: { nodes: (Omit<Review, "author"> & { author: RawTypedActor | null })[] };
   reviewThreads: { nodes: ReviewThread[] };
-  comments: { nodes: { author: { login: string; __typename: string } | null; createdAt: string }[] };
+  comments: { nodes: { author: RawTypedActor | null; createdAt: string }[] };
   stackEntry: RawStackEntry | null;
 }
 

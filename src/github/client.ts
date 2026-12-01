@@ -1,5 +1,5 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { RawIssue, RawPullRequest, RawRepoData, RawReviewRequestedEvent, RawStackEntry } from "./raw";
+import type { RawIssue, RawPullRequest, RawRepoData, RawReviewRequestedEvent, RawStackEntry, RawTypedActor } from "./raw";
 import type { Issue, PullRequest, StackInfo, StackMember } from "./types";
 
 const REPO_QUERY = `
@@ -16,7 +16,7 @@ query($owner: String!, $name: String!) {
         timelineItems(last: 50, itemTypes: [REVIEW_REQUESTED_EVENT]) {
           nodes { ... on ReviewRequestedEvent { createdAt requestedReviewer { ... on User { login } } } }
         }
-        reviews(last: 50) { nodes { author { login } state submittedAt } }
+        reviews(last: 50) { nodes { author { login __typename } state submittedAt } }
         reviewThreads(first: 50) {
           nodes { isResolved comments(first: 30) { nodes { author { login } createdAt } } }
         }
@@ -82,6 +82,8 @@ export function toRequestedAt(nodes: RawReviewRequestedEvent[]): Record<string, 
   return out;
 }
 
+const toActor = (a: RawTypedActor | null) => a && { login: a.login, isBot: a.__typename === "Bot" };
+
 export function toPr(repo: string, n: RawPullRequest): PullRequest {
   const commit = n.commits.nodes[0]?.commit;
   return {
@@ -99,12 +101,9 @@ export function toPr(repo: string, n: RawPullRequest): PullRequest {
       .map((r) => r.requestedReviewer?.login)
       .filter((l): l is string => !!l),
     requestedAt: toRequestedAt(n.timelineItems.nodes),
-    reviews: n.reviews.nodes,
+    reviews: n.reviews.nodes.map((r) => ({ ...r, author: toActor(r.author) })),
     threads: n.reviewThreads.nodes,
-    comments: n.comments.nodes.map((c) => ({
-      author: c.author && { login: c.author.login, isBot: c.author.__typename === "Bot" },
-      createdAt: c.createdAt,
-    })),
+    comments: n.comments.nodes.map((c) => ({ author: toActor(c.author), createdAt: c.createdAt })),
     stack: toStack(n.stackEntry),
     head: { branch: n.headRefName, isFork: n.isCrossRepository },
   };
