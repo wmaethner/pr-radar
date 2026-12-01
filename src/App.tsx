@@ -107,7 +107,15 @@ export default function App() {
           collapse={collapse}
         />
       ) : (
-        <MyPrs config={config} update={update} items={visible} now={now} loading={loading} collapse={collapse} />
+        <MyPrs
+          config={config}
+          update={update}
+          items={visible}
+          results={results}
+          now={now}
+          loading={loading}
+          collapse={collapse}
+        />
       )}
 
       <Footer />
