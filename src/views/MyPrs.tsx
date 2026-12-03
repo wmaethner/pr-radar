@@ -93,7 +93,7 @@ export function MyPrs({
         {rows.length === 0 && config.repos.length > 0 && !loading && (
           <p className="muted empty">{EMPTY[config.tab]}</p>
         )}
-        <section className={`bucket ${config.tab}`}>
+        <section className={`bucket ${config.tab} pr-list`}>
           {groups.map(([repo, items]) => {
             const subKey = `status:${config.tab}/${repo}`;
             return (

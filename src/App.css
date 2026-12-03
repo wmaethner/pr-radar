@@ -9,6 +9,8 @@
   --border: #d2d2d7;
   --danger: #d70015;
   --ok: #1a7f37;
+  --turn: #8944ab;
+  --caution: #b36b00;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -20,6 +22,8 @@
     --border: #3a3a3c;
     --danger: #ff6961;
     --ok: #30d158;
+    --turn: #da8fff;
+    --caution: #ffb340;
   }
 }
 body { margin: 0; }
@@ -59,8 +63,6 @@ button { cursor: pointer; }
 }
 .tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex-shrink: 0; max-width: 45%; }
 .tag.action { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
-.tag.warn { background: color-mix(in srgb, #ff9f0a 22%, transparent); color: #b36b00; }
-@media (prefers-color-scheme: dark) { .tag.warn { color: #ffb340; } }
 .tag.ready { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .age { flex-shrink: 0; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .age.aging { color: #b36b00; font-weight: 600; }
@@ -74,9 +76,6 @@ button { cursor: pointer; }
 .checkout-btn:hover:not([aria-disabled="true"]) { color: inherit; border-color: #0a84ff; }
 .checkout-btn[aria-disabled="true"] { cursor: default; opacity: 0.5; }
 .checkout-btn.running { opacity: 1; color: inherit; }
-/* Snooze is a secondary action: only show it on hover or keyboard focus. */
-.bucket.action .row-action { opacity: 0; }
-.bucket.action .pr:hover .row-action, .bucket.action .row-action:focus-visible { opacity: 1; }
 .pr.action { border-left-color: #ff3b30; }
 .pr.ready { border-left-color: #34c759; }
 .pr.waiting { border-left-color: var(--border); opacity: 0.75; }
@@ -252,3 +251,48 @@ h2.panel-head { padding: 10px 14px; font-size: 14px; font-weight: 600; }
 .notice { display: flex; align-items: flex-start; gap: 12px; background: var(--card); border: 1px solid #d70015; border-radius: 8px; padding: 8px 14px; margin-bottom: 12px; }
 .notice > span { flex: 1; min-width: 0; color: #d70015; overflow-wrap: anywhere; }
 .notice .icon-btn { min-width: 22px; height: 22px; font-size: 12px; }
+
+/* My PRs rows: one grid per list, each row a subgrid, so age, status and buttons share columns down the list.
+   Columns: title/meta | age | status | actions. Backlog rows keep the plain flex .pr. */
+.pr-list { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; column-gap: 12px; }
+.pr-list > .repo-sub, .pr-list .pr-item { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; }
+.pr-list .repo-sub > h3, .pr-list .stack-list { grid-column: 1 / -1; }
+.pr-list .pr-item { margin-bottom: 4px; }
+.pr.pr-row { display: grid; grid-template-columns: subgrid; grid-column: 1 / -1; gap: normal; justify-content: normal; padding: 7px 12px; }
+/* gap: normal makes the row use the list's column gap (a subgrid only inherits it when it sets none). */
+.pr-row .title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr-row .meta { display: flex; align-items: center; gap: 6px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.pr-row .meta .review-chip, .pr-row .meta .stack-chip { font-size: 11px; padding: 0 7px; line-height: 16px; }
+.pr-row .age { text-align: right; min-width: 3ch; }
+.pr-row .status { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; min-width: 0; }
+.pr-row .status-line { display: flex; align-items: center; gap: 4px; min-width: 0; width: 100%; }
+/* The expand/hide button sits at the right edge of the status column, so it lines up down the list. */
+.pr-row .status-line .tag.more { margin-left: auto; }
+.pr-row .status .tag { max-width: 240px; overflow: hidden; text-overflow: ellipsis; }
+.pr-row .status-line .tag:first-child { flex-shrink: 1; min-width: 0; }
+.tag.more { flex-shrink: 0; cursor: pointer; padding: 2px 7px; border: 1px solid transparent; line-height: inherit; }
+/* Opened, the status cell is taller than the title: line everything up with the top line instead of centring it. */
+.pr-row:has(.status.open) { align-items: start; }
+.pr-row:has(.status.open) .age { padding-top: 3px; }
+.tag.more:hover { border-color: currentColor; }
+.tag.more[aria-expanded="true"] { background: none; border-color: currentColor; }
+.row-actions { display: flex; align-items: center; justify-content: flex-end; gap: 4px; opacity: 0.45; transition: opacity 0.1s; }
+.pr-row:hover .row-actions, .row-actions:focus-within, .row-actions:has(.running) { opacity: 1; }
+.pr-row.dim { opacity: 0.75; }
+.pr-row.dim:hover { opacity: 1; }
+
+/* Tones: how a finding reads, apart from which tab it lands in (see Tone in github/types.ts). */
+.tag.tone-blocking { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.tag.tone-turn { background: color-mix(in srgb, var(--turn) 16%, transparent); color: var(--turn); }
+.tag.tone-caution { background: color-mix(in srgb, #ff9f0a 22%, transparent); color: var(--caution); }
+.tag.tone-positive { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.tag.tone-neutral { background: var(--border); color: var(--muted); }
+.pr.stripe-blocking { border-left-color: var(--danger); }
+.pr.stripe-turn { border-left-color: var(--turn); }
+.pr.stripe-caution { border-left-color: #ff9f0a; }
+.pr.stripe-positive { border-left-color: #34c759; }
+.pr.stripe-neutral { border-left-color: var(--border); }
+
+/* Repo headings: the "</>" button only shows when the heading is hovered or focused. */
+.repo-sub h3 .open-repo { opacity: 0; }
+.repo-sub h3:hover .open-repo, .repo-sub h3 .open-repo:focus-visible { opacity: 1; }
