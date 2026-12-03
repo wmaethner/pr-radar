@@ -151,7 +151,7 @@ describe("merge state on my own PR", () => {
   it("keeps an approved PR that a rule blocks in Ready to merge, with a warning", () => {
     const c = classify(pr({ mergeState: "blocked", reviewDecision: "APPROVED" }), ME);
     expect(c).toMatchObject({ bucket: "ready", reason: "Approved" });
-    expect(c?.also).toEqual([{ bucket: "waiting", reason: "Blocked by branch rules", since: null, warn: true }]);
+    expect(c?.also).toEqual([{ bucket: "waiting", tone: "caution", reason: "Blocked by branch rules", since: null }]);
   });
   it("still says ready to merge when it can merge", () => {
     expect(classify(pr({ mergeState: "clean", reviewDecision: "APPROVED" }), ME)).toMatchObject({
@@ -191,6 +191,13 @@ describe("a PR with several things going on", () => {
     const c = classify(pr({ isDraft: true, ciState: "FAILURE" }), ME);
     expect(c).toMatchObject({ bucket: "waiting", reason: "Draft" });
     expect(c?.also.map((f) => f.reason)).toEqual(["CI failing"]);
+  });
+  it("gives each finding a tone for how it reads", () => {
+    const c = classify(pr({ ciState: "FAILURE", threads: [thread], reviewDecision: "APPROVED" }), ME);
+    expect([c?.tone, ...(c?.also.map((f) => f.tone) ?? [])]).toEqual(["blocking", "turn", "positive"]);
+    expect(classify(pr(), ME)?.tone).toBe("neutral");
+    expect(classify(pr({ isDraft: true }), ME)?.tone).toBe("caution");
+    expect(classify(pr({ author: them, requestedReviewers: [ME] }), ME)?.tone).toBe("turn");
   });
   it("doesn't list things that were cleared", () => {
     const c = classify(pr({ ciState: "FAILURE", comments, lastCommitAt: "2026-01-04T00:00:00Z" }), ME);

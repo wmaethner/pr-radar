@@ -86,12 +86,19 @@ export interface Issue {
 
 export type Bucket = "action" | "ready" | "waiting";
 
+/**
+ * How a finding reads, independent of its bucket: blocking (red: something is broken or refused),
+ * turn (purple: your move), caution (amber: worth knowing, doesn't change what to do),
+ * positive (green), neutral (grey). Display only: `bucket` decides the tab, badge and snooze.
+ */
+export type Tone = "blocking" | "turn" | "caution" | "positive" | "neutral";
+
 /** One thing about a PR the user should know. */
 export interface Finding {
   bucket: Bucket;
+  tone: Tone;
   reason: string;
   since: string | null; // when the PR entered this state, when known
-  warn?: boolean; // shown in amber: a caution that doesn't change what to do
 }
 
 /** `bucket`, `reason` and `since` are the most important finding; `also` is everything else that applies. */
