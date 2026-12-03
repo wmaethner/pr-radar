@@ -14,9 +14,10 @@ export interface Config {
   collapsed: string[]; // collapsed repo sub-group keys, e.g. "status:action/owner/name"
   codeRoot: string | null; // folder holding local clones, used to open repos in VS Code
   account: string | null; // gh login to use; null = gh's active account
+  lastSeenVersion: string | null; // the app version whose release notes the user last saw
 }
 
-const DEFAULT: Config = { repos: [], pollMinutes: 5, view: "mine", tab: "action", snoozed: {}, collapsed: [], codeRoot: null, account: null };
+const DEFAULT: Config = { repos: [], pollMinutes: 5, view: "mine", tab: "action", snoozed: {}, collapsed: [], codeRoot: null, account: null, lastSeenVersion: null };
 
 const isStringArray = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === "string");
 const isStringOrNull = (v: unknown): v is string | null => v === null || typeof v === "string";
@@ -48,6 +49,7 @@ export function parseConfig(raw: string): Config {
     collapsed: isStringArray(saved.collapsed) ? saved.collapsed : DEFAULT.collapsed,
     codeRoot: isStringOrNull(saved.codeRoot) ? saved.codeRoot : DEFAULT.codeRoot,
     account: isStringOrNull(saved.account) ? saved.account : DEFAULT.account,
+    lastSeenVersion: isStringOrNull(saved.lastSeenVersion) ? saved.lastSeenVersion : DEFAULT.lastSeenVersion,
   };
 }
 

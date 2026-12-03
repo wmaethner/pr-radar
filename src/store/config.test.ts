@@ -17,12 +17,17 @@ describe("parseConfig", () => {
       collapsed: ["k"],
       codeRoot: "/code",
       account: "me",
+      lastSeenVersion: "0.8.0",
     };
     expect(parseConfig(JSON.stringify(saved))).toEqual(saved);
   });
   it("replaces only the fields with the wrong type", () => {
     const c = parseConfig(JSON.stringify({ repos: "o/r", pollMinutes: -1, tab: "nope", snoozed: { u: 5 }, account: "me" }));
     expect(c).toMatchObject({ repos: [], pollMinutes: 5, tab: "action", snoozed: {}, account: "me" });
+  });
+  it("has not seen any version when none was saved or the saved one is not text", () => {
+    expect(parseConfig("{}").lastSeenVersion).toBeNull();
+    expect(parseConfig(JSON.stringify({ lastSeenVersion: 8 })).lastSeenVersion).toBeNull();
   });
   it("ignores the legacy groupBy key", () => {
     expect(parseConfig(JSON.stringify({ groupBy: "repo", repos: ["o/r"] }))).not.toHaveProperty("groupBy");
