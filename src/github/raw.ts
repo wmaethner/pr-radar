@@ -1,5 +1,11 @@
 import type { Review, ReviewDecision, ReviewThread, StackMember } from "./types";
 
+/** GitHub's two merge fields. `mergeable` is UNKNOWN while GitHub is still working it out. */
+export interface RawMerge {
+  mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN";
+  mergeStateStatus: string; // CLEAN, DIRTY, BEHIND, BLOCKED, UNSTABLE, HAS_HOOKS, DRAFT or UNKNOWN
+}
+
 /**
  * The shape of the nodes REPO_QUERY (client.ts) asks for. Keep the two in step: a field read in
  * `toPr`/`toIssue` that isn't here is a compile error. Where GitHub can answer null (a deleted
@@ -12,7 +18,7 @@ export interface RawTypedActor {
   __typename: string;
 }
 
-export interface RawPullRequest {
+export interface RawPullRequest extends RawMerge {
   number: number;
   title: string;
   url: string;
@@ -48,7 +54,7 @@ export interface RawStackEntry {
   position: number;
   stack: {
     size: number;
-    entries: { nodes: ({ position: number; pullRequest: Omit<StackMember, "position"> | null } | null)[] };
+    entries: { nodes: ({ position: number; pullRequest: (Omit<StackMember, "position" | "mergeState"> & RawMerge) | null } | null)[] };
   } | null;
 }
 

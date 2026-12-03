@@ -50,6 +50,15 @@ const voteThread = (who: typeof me, vote: number, at: string): AdoThread => ({
 });
 const iter = (d: string) => ({ createdDate: d });
 
+describe("mapPr merge state", () => {
+  const stateOf = (mergeStatus?: string) => mapPr(repo, KEY, rawPr({ mergeStatus }), [], [], null).mergeState;
+  it("reads conflicts and a clean merge, and is unsure about the rest", () => {
+    expect(stateOf("conflicts")).toBe("conflicts");
+    expect(stateOf("succeeded")).toBe("clean");
+    for (const other of ["queued", "rejectedByPolicy", "failure", "notSet", undefined]) expect(stateOf(other)).toBe("unknown");
+  });
+});
+
 describe("mapPr + classify", () => {
   it("asks for a review when I am an unvoted reviewer", () => {
     const pr = mapPr(repo, KEY, rawPr(), [], [iter("2026-01-01T00:00:00Z")], null);

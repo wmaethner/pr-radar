@@ -10,6 +10,7 @@ const member = (position: number, extra: Partial<StackMember> = {}): StackMember
   state: "OPEN",
   isDraft: false,
   reviewDecision: "APPROVED",
+  mergeState: "clean",
   ...extra,
 });
 
@@ -24,11 +25,26 @@ describe("memberStatus", () => {
   it("applies the same bar as classify's ready", () => {
     expect(memberStatus(member(1))).toBe("ready");
     expect(memberStatus(member(1, { isDraft: true }))).toBe("draft");
+    expect(memberStatus(member(1, { mergeState: "conflicts" }))).toBe("conflicts");
+    expect(memberStatus(member(1, { mergeState: "behind" }))).toBe("behind");
+    // Blocked and unknown can't be told apart from review state at this level, so they don't hold a member back.
+    expect(memberStatus(member(1, { mergeState: "blocked" }))).toBe("ready");
+    expect(memberStatus(member(1, { mergeState: "unknown" }))).toBe("ready");
     expect(memberStatus(member(1, { reviewDecision: "CHANGES_REQUESTED" }))).toBe("changes");
     expect(memberStatus(member(1, { reviewDecision: "REVIEW_REQUIRED" }))).toBe("unapproved");
     expect(memberStatus(member(1, { reviewDecision: null }))).toBe("unapproved");
     expect(memberStatus(member(1, { state: "MERGED" }))).toBe("merged");
     expect(memberStatus(member(1, { state: "CLOSED" }))).toBe("closed");
+  });
+});
+
+describe("a stack with a merge problem", () => {
+  it("counts a conflicting or behind member as not ready, with its own label", () => {
+    const members = [member(1), member(2, { mergeState: "conflicts" }), member(3, { mergeState: "behind" })];
+    const s = stackStatus(pr(1, members))!;
+    expect(s.blocking).toBe(2);
+    expect(s.members.map((m) => m.label)).toEqual(["Approved", "Merge conflicts", "Behind base branch"]);
+    expect(stackChip(s, "ready")).toEqual({ text: "Stack 1/3 · 2 not ready", tone: "warn" });
   });
 });
 
