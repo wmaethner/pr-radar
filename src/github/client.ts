@@ -1,6 +1,6 @@
 import { invoke } from "@tauri-apps/api/core";
-import type { RawIssue, RawPullRequest, RawRepoData, RawReviewRequestedEvent, RawStackEntry, RawTypedActor } from "./raw";
-import type { Issue, PullRequest, StackInfo, StackMember } from "./types";
+import type { RawIssue, RawMerge, RawPullRequest, RawRepoData, RawReviewRequestedEvent, RawStackEntry, RawTypedActor } from "./raw";
+import type { Issue, MergeState, PullRequest, StackInfo, StackMember } from "./types";
 
 const REPO_QUERY = `
 query($owner: String!, $name: String!) {
@@ -8,7 +8,7 @@ query($owner: String!, $name: String!) {
   repository(owner: $owner, name: $name) {
     pullRequests(states: OPEN, first: 50, orderBy: {field: UPDATED_AT, direction: DESC}) {
       nodes {
-        number title url isDraft updatedAt reviewDecision
+        number title url isDraft updatedAt reviewDecision mergeable mergeStateStatus
         headRefName isCrossRepository
         author { login }
         commits(last: 1) { nodes { commit { committedDate statusCheckRollup { state } } } }
@@ -25,7 +25,7 @@ query($owner: String!, $name: String!) {
           position
           stack {
             size
-            entries(first: 30) { nodes { position pullRequest { number title url state isDraft reviewDecision } } }
+            entries(first: 30) { nodes { position pullRequest { number title url state isDraft reviewDecision mergeable mergeStateStatus } } }
           }
         }
       }
@@ -62,12 +62,34 @@ async function gql<T>(query: string, variables: Record<string, string>, account:
   return json.data as T;
 }
 
+/** GitHub's `mergeable` and `mergeStateStatus` as one state. Conflicts win: they are reported even on a draft. */
+export function toMergeState({ mergeable, mergeStateStatus }: RawMerge): MergeState {
+  if (mergeable === "CONFLICTING" || mergeStateStatus === "DIRTY") return "conflicts";
+  switch (mergeStateStatus) {
+    case "BEHIND":
+      return "behind";
+    case "BLOCKED":
+      return "blocked";
+    // UNSTABLE (a check that isn't required is failing) and HAS_HOOKS can still be merged.
+    case "CLEAN":
+    case "UNSTABLE":
+    case "HAS_HOOKS":
+      return "clean";
+    default:
+      return "unknown"; // UNKNOWN while GitHub works it out, or DRAFT
+  }
+}
+
 /** The stack a PR is in, or undefined when it isn't in one. */
 export function toStack(entry: RawStackEntry | null): StackInfo | undefined {
   const stack = entry?.stack;
   if (!entry || !stack) return undefined;
   const members: StackMember[] = stack.entries.nodes
-    .flatMap((e) => (e?.pullRequest ? [{ ...e.pullRequest, position: e.position }] : []))
+    .flatMap((e) => {
+      if (!e?.pullRequest) return [];
+      const { mergeable, mergeStateStatus, ...member } = e.pullRequest;
+      return [{ ...member, position: e.position, mergeState: toMergeState({ mergeable, mergeStateStatus }) }];
+    })
     .sort((a, b) => a.position - b.position);
   return { position: entry.position, size: stack.size, members };
 }
@@ -95,6 +117,7 @@ export function toPr(repo: string, n: RawPullRequest): PullRequest {
     author: n.author,
     updatedAt: n.updatedAt,
     reviewDecision: n.reviewDecision,
+    mergeState: toMergeState(n),
     lastCommitAt: commit?.committedDate ?? null,
     ciState: commit?.statusCheckRollup?.state ?? null,
     requestedReviewers: n.reviewRequests.nodes

@@ -23,6 +23,13 @@ export interface Review {
   submittedAt: string | null;
 }
 
+/**
+ * Whether a PR could be merged right now, as far as the host can tell. `conflicts` and `behind`
+ * are things the author has to fix; `blocked` is some other rule (a required check or review);
+ * `unknown` is the host still working it out.
+ */
+export type MergeState = "clean" | "conflicts" | "behind" | "blocked" | "unknown";
+
 /** One PR in a stack, as the host reports it. `position` 1 is the one closest to the base branch. */
 export interface StackMember {
   number: number;
@@ -32,6 +39,7 @@ export interface StackMember {
   state: "OPEN" | "CLOSED" | "MERGED";
   isDraft: boolean;
   reviewDecision: ReviewDecision;
+  mergeState: MergeState;
 }
 
 /** The stack a PR belongs to. `members` may be fewer than `size` if the host returned only part of it. */
@@ -50,6 +58,7 @@ export interface PullRequest {
   author: Actor | null;
   updatedAt: string;
   reviewDecision: ReviewDecision;
+  mergeState?: MergeState; // absent when the host doesn't say
   lastCommitAt: string | null;
   ciState: "SUCCESS" | "FAILURE" | "ERROR" | "PENDING" | "EXPECTED" | null;
   requestedReviewers: string[];
@@ -82,6 +91,7 @@ export interface Finding {
   bucket: Bucket;
   reason: string;
   since: string | null; // when the PR entered this state, when known
+  warn?: boolean; // shown in amber: a caution that doesn't change what to do
 }
 
 /** `bucket`, `reason` and `since` are the most important finding; `also` is everything else that applies. */

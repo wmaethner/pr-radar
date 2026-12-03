@@ -59,6 +59,8 @@ button { cursor: pointer; }
 }
 .tags { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; flex-shrink: 0; max-width: 45%; }
 .tag.action { background: color-mix(in srgb, var(--danger) 16%, transparent); color: var(--danger); }
+.tag.warn { background: color-mix(in srgb, #ff9f0a 22%, transparent); color: #b36b00; }
+@media (prefers-color-scheme: dark) { .tag.warn { color: #ffb340; } }
 .tag.ready { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
 .age { flex-shrink: 0; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
 .age.aging { color: #b36b00; font-weight: 600; }
@@ -102,8 +104,8 @@ button { cursor: pointer; }
 .stack-list li.current a { font-weight: 600; }
 .member-status { margin-left: auto; flex-shrink: 0; font-size: 12px; color: var(--muted); }
 .member-status.ready { color: var(--ok); }
-.member-status.draft, .member-status.changes, .member-status.unapproved { color: #b36b00; }
-@media (prefers-color-scheme: dark) { .member-status.draft, .member-status.changes, .member-status.unapproved { color: #ffb340; } }
+.member-status.draft, .member-status.conflicts, .member-status.behind, .member-status.changes, .member-status.unapproved { color: #b36b00; }
+@media (prefers-color-scheme: dark) { .member-status.draft, .member-status.conflicts, .member-status.behind, .member-status.changes, .member-status.unapproved { color: #ffb340; } }
 h2[role="button"], h3[role="button"] { cursor: pointer; user-select: none; }
 h2[role="button"]:focus-visible, h3[role="button"]:focus-visible { outline: 2px solid #0a84ff; outline-offset: 2px; border-radius: 4px; }
 .chevron { display: inline-block; width: 1.2em; margin-right: 2px; font-size: 14px; }

@@ -25,6 +25,8 @@ function collect(role: Classified["role"], pr: PullRequest) {
   return {
     add: (bucket: Finding["bucket"], reason: string, since: string | null = null) =>
       void found.push({ bucket, reason, since }),
+    /** A caution that never makes the PR's state: it is only listed next to something else. */
+    warn: (reason: string) => void found.push({ bucket: "waiting", reason, since: null, warn: true }),
     /** `fallback` stands in when nothing else applies. */
     done: (fallback: Finding): Classified => {
       const [first, ...also] = found.length > 0 ? found : [fallback];
@@ -43,10 +45,14 @@ export function classify(pr: PullRequest, me: string): Classified | null {
 }
 
 function classifyAuthored(pr: PullRequest, me: string): Classified {
-  const { add, done } = collect("author", pr);
+  const { add, warn, done } = collect("author", pr);
   // Every finding that applies is kept, in this order of importance: the first is the row's state.
   if (pr.isDraft) add("waiting", "Draft");
   if (pr.ciState === "FAILURE" || pr.ciState === "ERROR") add("action", "CI failing", pr.lastCommitAt);
+
+  // Things only the author can fix before it can merge. When the host doesn't say, there is nothing to report.
+  if (pr.mergeState === "conflicts") add("action", "Merge conflicts");
+  if (pr.mergeState === "behind") add("action", "Behind base branch");
 
   // Reviewers who already reviewed and have been asked again have the ball, even with threads still open.
   const reReviewers = new Set(
@@ -94,7 +100,11 @@ function classifyAuthored(pr: PullRequest, me: string): Classified {
         .filter((t): t is string => t !== null)
         .sort()
         .at(-1) ?? null;
-    add("ready", "Approved, ready to merge", approvedAt);
+    // Approved is not the same as mergeable: a conflict or a branch rule can still stop it.
+    const stuck = pr.mergeState === "conflicts" || pr.mergeState === "behind" || pr.mergeState === "blocked";
+    add("ready", stuck ? "Approved" : "Approved, ready to merge", approvedAt);
+    // Conflicts and behind are listed above; a blocked approved PR is held up by something else, e.g. a required check.
+    if (pr.mergeState === "blocked") warn("Blocked by branch rules");
   }
   return done({ bucket: "waiting", reason: "Waiting on reviewers", since: lastMine });
 }

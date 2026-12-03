@@ -121,6 +121,52 @@ describe("authored PRs", () => {
   });
 });
 
+describe("merge state on my own PR", () => {
+  it("flags merge conflicts as needing action", () => {
+    expect(classify(pr({ mergeState: "conflicts" }), ME)).toMatchObject({ bucket: "action", reason: "Merge conflicts", also: [] });
+  });
+  it("flags a branch that is behind its base as needing action", () => {
+    expect(classify(pr({ mergeState: "behind" }), ME)).toMatchObject({ bucket: "action", reason: "Behind base branch" });
+  });
+  it("says nothing when the PR can merge, is blocked by a review rule, or the host doesn't say", () => {
+    for (const mergeState of ["clean", "blocked", "unknown", undefined] as const)
+      expect(classify(pr({ mergeState }), ME)).toMatchObject({ reason: "Waiting on reviewers", also: [] });
+  });
+  it("ranks conflicts after failing CI and before open threads", () => {
+    const threads = [{ isResolved: false, comments: { nodes: [{ author: them, createdAt: "2026-01-02T00:00:00Z" }] } }];
+    const c = classify(pr({ mergeState: "conflicts", ciState: "FAILURE", threads }), ME);
+    expect([c?.reason, ...(c?.also.map((f) => f.reason) ?? [])]).toEqual([
+      "CI failing",
+      "Merge conflicts",
+      "1 unresolved comment thread",
+    ]);
+  });
+  it("doesn't call an approved PR ready to merge when it has conflicts or is behind", () => {
+    for (const mergeState of ["conflicts", "behind"] as const) {
+      const c = classify(pr({ mergeState, reviewDecision: "APPROVED" }), ME);
+      expect(c?.bucket).toBe("action");
+      expect(c?.also).toMatchObject([{ bucket: "ready", reason: "Approved" }]);
+    }
+  });
+  it("keeps an approved PR that a rule blocks in Ready to merge, with a warning", () => {
+    const c = classify(pr({ mergeState: "blocked", reviewDecision: "APPROVED" }), ME);
+    expect(c).toMatchObject({ bucket: "ready", reason: "Approved" });
+    expect(c?.also).toEqual([{ bucket: "waiting", reason: "Blocked by branch rules", since: null, warn: true }]);
+  });
+  it("still says ready to merge when it can merge", () => {
+    expect(classify(pr({ mergeState: "clean", reviewDecision: "APPROVED" }), ME)).toMatchObject({
+      bucket: "ready",
+      reason: "Approved, ready to merge",
+    });
+  });
+  it("ignores merge state on PRs I'm only reviewing", () => {
+    expect(classify(pr({ author: them, mergeState: "conflicts", requestedReviewers: [ME] }), ME)).toMatchObject({
+      reason: "Review requested",
+      also: [],
+    });
+  });
+});
+
 describe("a PR with several things going on", () => {
   const thread = { isResolved: false, comments: { nodes: [{ author: them, createdAt: "2026-01-02T00:00:00Z" }] } };
   const comments = [{ author: them, createdAt: "2026-01-03T00:00:00Z" }];

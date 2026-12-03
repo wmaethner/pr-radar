@@ -22,6 +22,7 @@ export interface AdoPr {
   creationDate: string;
   createdBy: Identity;
   reviewers: Reviewer[];
+  mergeStatus?: string; // succeeded, conflicts, queued, rejectedByPolicy, failure or notSet
   repository: { project: { id: string } };
 }
 export interface AdoThread {
@@ -125,6 +126,7 @@ export function mapPr(
         ...votedAt.values(),
       ]) ?? raw.creationDate,
     reviewDecision: decision(raw.reviewers),
+    mergeState: raw.mergeStatus === "conflicts" ? "conflicts" : raw.mergeStatus === "succeeded" ? "clean" : "unknown",
     lastCommitAt,
     ciState,
     requestedReviewers: people.filter((r) => r.vote === 0).map((r) => r.id),

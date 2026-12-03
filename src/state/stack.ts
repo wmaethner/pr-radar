@@ -1,6 +1,6 @@
 import type { Bucket, PullRequest, StackMember } from "../github/types";
 
-export type MemberStatus = "ready" | "draft" | "changes" | "unapproved" | "merged" | "closed";
+export type MemberStatus = "ready" | "draft" | "conflicts" | "behind" | "changes" | "unapproved" | "merged" | "closed";
 
 export interface StackMemberView {
   number: number;
@@ -25,17 +25,21 @@ export interface StackStatus {
 const LABELS: Record<MemberStatus, string> = {
   ready: "Approved",
   draft: "Draft",
+  conflicts: "Merge conflicts",
+  behind: "Behind base branch",
   changes: "Changes requested",
   unapproved: "Not approved yet",
   merged: "Merged",
   closed: "Closed",
 };
 
-/** Same bar as `classify` uses for "ready" on one PR: open, not a draft, and approved. */
+/** Same bar as `classify` uses for "ready" on one PR: open, not a draft, approved and not stopped by a conflict or being behind. */
 export function memberStatus(m: StackMember): MemberStatus {
   if (m.state === "MERGED") return "merged";
   if (m.state === "CLOSED") return "closed";
   if (m.isDraft) return "draft";
+  if (m.mergeState === "conflicts") return "conflicts";
+  if (m.mergeState === "behind") return "behind";
   if (m.reviewDecision === "APPROVED") return "ready";
   if (m.reviewDecision === "CHANGES_REQUESTED") return "changes";
   return "unapproved";

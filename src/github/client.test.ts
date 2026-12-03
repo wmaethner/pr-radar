@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { toIssue, toPr, toRequestedAt, toStack } from "./client";
+import { toIssue, toMergeState, toPr, toRequestedAt, toStack } from "./client";
 import type { RawIssue, RawPullRequest } from "./raw";
 
 describe("toRequestedAt", () => {
@@ -15,6 +15,27 @@ describe("toRequestedAt", () => {
   });
 });
 
+describe("toMergeState", () => {
+  const state = (mergeable: "MERGEABLE" | "CONFLICTING" | "UNKNOWN", mergeStateStatus: string) =>
+    toMergeState({ mergeable, mergeStateStatus });
+  it("reports conflicts, even on a draft", () => {
+    expect(state("CONFLICTING", "DIRTY")).toBe("conflicts");
+    expect(state("CONFLICTING", "DRAFT")).toBe("conflicts");
+    expect(state("UNKNOWN", "DIRTY")).toBe("conflicts");
+  });
+  it("tells behind and blocked apart", () => {
+    expect(state("MERGEABLE", "BEHIND")).toBe("behind");
+    expect(state("MERGEABLE", "BLOCKED")).toBe("blocked");
+  });
+  it("treats what can still be merged as clean", () => {
+    for (const status of ["CLEAN", "UNSTABLE", "HAS_HOOKS"]) expect(state("MERGEABLE", status)).toBe("clean");
+  });
+  it("is unknown while GitHub is still working it out, and for a draft", () => {
+    expect(state("UNKNOWN", "UNKNOWN")).toBe("unknown");
+    expect(state("MERGEABLE", "DRAFT")).toBe("unknown");
+  });
+});
+
 describe("toStack", () => {
   const pr = (number: number) => ({
     number,
@@ -23,6 +44,8 @@ describe("toStack", () => {
     state: "OPEN" as const,
     isDraft: false,
     reviewDecision: null,
+    mergeable: "MERGEABLE" as const,
+    mergeStateStatus: "CLEAN",
   });
   it("is undefined when the PR is in no stack", () => {
     expect(toStack(null)).toBeUndefined();
@@ -60,6 +83,8 @@ describe("toPr", () => {
     isDraft: false,
     updatedAt: "2026-01-05T00:00:00Z",
     reviewDecision: "APPROVED",
+    mergeable: "MERGEABLE",
+    mergeStateStatus: "CLEAN",
     author: { login: "me" },
     commits: { nodes: [{ commit: { committedDate: "2026-01-04T00:00:00Z", statusCheckRollup: { state: "FAILURE" } } }] },
     reviewRequests: { nodes: [{ requestedReviewer: { login: "a" } }, { requestedReviewer: null }, { requestedReviewer: {} }] },
@@ -103,6 +128,33 @@ describe("toPr", () => {
     const review = { state: "COMMENTED" as const, submittedAt: "2026-01-03T00:00:00Z" };
     const reviews = { nodes: [{ ...review, author: { login: "bot", __typename: "Bot" } }, { ...review, author: null }] };
     expect(toPr("o/r", raw({ reviews })).reviews.map((r) => r.author)).toEqual([{ login: "bot", isBot: true }, null]);
+  });
+  it("maps the merge state, for the PR and for its stack members", () => {
+    expect(toPr("o/r", raw({ mergeable: "CONFLICTING", mergeStateStatus: "DIRTY" })).mergeState).toBe("conflicts");
+    const stackEntry = {
+      position: 1,
+      stack: {
+        size: 1,
+        entries: {
+          nodes: [
+            {
+              position: 1,
+              pullRequest: {
+                number: 7,
+                title: "t",
+                url: "u",
+                state: "OPEN" as const,
+                isDraft: false,
+                reviewDecision: null,
+                mergeable: "MERGEABLE" as const,
+                mergeStateStatus: "BEHIND",
+              },
+            },
+          ],
+        },
+      },
+    };
+    expect(toPr("o/r", raw({ stackEntry })).stack?.members[0].mergeState).toBe("behind");
   });
   it("has no commit data when the PR has no commits", () => {
     expect(toPr("o/r", raw({ commits: { nodes: [] } }))).toMatchObject({ lastCommitAt: null, ciState: null });
