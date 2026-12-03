@@ -15,6 +15,9 @@ import { useRepoData } from "./hooks/useRepoData";
 import { openPrInVscode, openRepoInVscode } from "./platform/editor";
 import { labelOf } from "./components/ui";
 import { Footer } from "./components/Footer";
+import { ReleaseNotes } from "./components/ReleaseNotes";
+import { useAppVersion } from "./hooks/useAppVersion";
+import { useReleaseNotes } from "./hooks/useReleaseNotes";
 import type { SettingsRequest } from "./components/Settings";
 import "./App.css";
 
@@ -34,6 +37,8 @@ export default function App() {
   }, []);
 
   const collapse = useCollapse(config, update);
+  const version = useAppVersion();
+  const notes = useReleaseNotes(config, update, version);
 
   // No code folder yet is a missing setting, not a failure: take the user to it. Real failures
   // go to the notice, which stays until dismissed.
@@ -141,7 +146,8 @@ export default function App() {
         />
       )}
 
-      <Footer />
+      <Footer onShowNotes={notes.openHistory} />
+      {notes.releases && <ReleaseNotes releases={notes.releases} onClose={notes.close} />}
     </main>
     </CheckoutPrProvider>
     </OpenRepoProvider>
