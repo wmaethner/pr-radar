@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.9.0](https://github.com/wmaethner/pr-radar/compare/v0.8.0...v0.9.0) (2026-12-03)
+
+
+### Features
+
+* clearer PR rows with severity colours, aligned columns and compact statuses ([#68](https://github.com/wmaethner/pr-radar/issues/68)) ([a938089](https://github.com/wmaethner/pr-radar/commit/a938089259227f0157daf97d60b4d7b078db6bb9))
+* show release notes after the app updates ([#64](https://github.com/wmaethner/pr-radar/issues/64)) ([1a2ce68](https://github.com/wmaethner/pr-radar/commit/1a2ce68828c17cfdce3763c67ebc2210360f595a))
+* show what stops a PR from merging ([#65](https://github.com/wmaethner/pr-radar/issues/65)) ([560af02](https://github.com/wmaethner/pr-radar/commit/560af02183b60c9b372ea914d70d71a0aed8e20c))
+
 ## [0.8.0](https://github.com/wmaethner/pr-radar/compare/v0.7.0...v0.8.0) (2026-12-01)
 
 
